@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#111418">
+<title>練習ガイド</title>
+<style>
+:root{--bg:#111418;--card:#1b2026;--card2:#252c34;--fg:#e8eaed;--sub:#9aa3ad;--line:#2e353d;--acc:#4fc3f7;--gtr:#ffb74d;--ok:#66bb6a;--bad:#ef5350}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0 auto;max-width:560px;background:var(--bg);color:var(--fg);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.5;
+  padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 28px)}
+a{color:var(--acc);text-decoration:none}
+h1{font-size:22px;margin:6px 0 2px}.sub{color:var(--sub);font-size:13px}
+button{font:inherit;font-size:15px;border:none;border-radius:10px;padding:10px 14px;background:var(--card2);color:var(--acc);font-weight:600}
+button.main{background:var(--gtr);color:#2a1d05;width:100%;font-size:18px;padding:15px;margin-top:12px}
+button.sm{padding:6px 10px;font-size:13px}
+input,select{font:inherit;font-size:16px;background:var(--card2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--gtr)}
+.tabs{display:flex;gap:6px;margin:14px 0 8px}.tabs button{flex:1}.tabs button.on{background:var(--gtr);color:#2a1d05}
+.step{background:var(--card);border-radius:12px;padding:12px;margin:8px 0}
+.step .hd{display:flex;align-items:center;gap:8px}.step .hd b{flex:1;font-size:15px}
+.step .meta{color:var(--sub);font-size:13px;margin-top:2px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.form label{font-size:12px;color:var(--sub);display:block}.form .w{grid-column:1/3}
+.form .ck{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--fg)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.hist{font-size:13px;color:var(--sub);margin-top:16px;line-height:1.7}
+/* 練習中の画面 */
+#run{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;text-align:center;
+  padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+#run.show{display:flex}
+#rStep{color:var(--sub);font-size:14px}#rName{font-size:22px;font-weight:700;margin-top:2px}
+#rTime{font-size:64px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:10px}
+#rBar{color:var(--sub);font-size:14px;min-height:1.4em}
+#rChord{font-size:110px;font-weight:800;line-height:1;margin-top:14px;color:var(--gtr);min-height:110px;word-break:break-all}
+#rNext{color:var(--sub);font-size:18px;min-height:1.4em}
+#dots{display:flex;gap:14px;margin:18px 0 6px}#dots i{width:22px;height:22px;border-radius:50%;background:var(--card2);transition:background .05s}
+#dots i.on{background:var(--acc)}#dots i.on.ac{background:var(--gtr)}#dots.mute i.on{background:#3a424c}
+#rTip{font-size:15px;color:var(--fg);background:var(--card);border-radius:10px;padding:10px 12px;margin-top:8px;max-width:520px}
+#rFoot{margin-top:auto;display:flex;gap:8px;width:100%;max-width:520px}#rFoot button{flex:1}
+#rInput,#rDone{display:none;width:100%;max-width:520px;margin-top:16px}
+#rInput input{font-size:40px;text-align:center;padding:10px}
+#rDone table{width:100%;border-collapse:collapse;margin-top:8px;text-align:left;font-size:15px}
+#rDone td{border-bottom:1px solid var(--line);padding:8px 4px}
+</style>
+</head>
+<body>
+<p><a href="index.html">‹ メニュー</a></p>
+<h1>練習ガイド（ギター）</h1>
+<p class="sub">メニューの順にメトロノームと時間を進めます。時間・テンポ・コードは「編集」で変えられます（4拍子）。</p>
+<div class="tabs" id="tabs"></div>
+<div class="sub" id="total"></div>
+<div id="list"></div>
+<div class="row"><button class="sm" id="add">＋ 練習を追加</button><button class="sm" id="reset">このステージを初期値に戻す</button></div>
+<button class="main" id="start">▶ このメニューを始める</button>
+<div class="hist" id="hist"></div>
+
+<div id="run">
+  <div id="rStep"></div><div id="rName"></div>
+  <div id="rTime">0:00</div><div id="rBar"></div>
+  <div id="dots"><i></i><i></i><i></i><i></i></div>
+  <div id="rChord"></div><div id="rNext"></div>
+  <div id="rTip"></div>
+  <div id="rInput"><p>何回できましたか？</p><input type="number" inputmode="numeric" id="rVal"><button class="main" id="rOk">記録して次へ</button></div>
+  <div id="rDone"><h2>おつかれさまでした</h2><table id="rTable"></table><button class="main" id="rClose">閉じる</button></div>
+  <div id="rFoot"><button id="rPause">一時停止</button><button id="rSkip">次へ ›</button><button id="rStop">終了</button></div>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('practiceGuide.'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem('practiceGuide.'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ===== メニュー（初期値） ===== */
+const S=(name,min,bpm,chords,o={})=>Object.assign({name,min,bpm,chords,bars:1,on:0,off:0,rec:false,tip:''},o);
+const DEFAULTS={
+ 1:[S('ミュート刻み',5,70,'ミュート',{tip:'手首から振る。ダウンとアップの音量をそろえ、声で「1と2と」と数える'}),
+    S('空振りを含むパターン',5,70,'G',{tip:'ダウン、ダウンアップ、（空）アップ、ダウンアップ。空振りでも手を止めない'}),
+    S('1分間チェンジ',1,0,'G C',{rec:true,tip:'右手は使わず、形ごと一度に置く。切り替えるたびに一度鳴らして確認'}),
+    S('1分間チェンジ',1,0,'C D',{rec:true,tip:'回数を記録して、前回と比べる'}),
+    S('1分間チェンジ',1,0,'G Em',{rec:true,tip:'回数を記録して、前回と比べる'})],
+ 2:[S('消えるクリックで刻む',5,70,'G',{on:2,off:2,tip:'無音の間も声で数え続ける。クリックが戻った瞬間に前にいたら走っている'}),
+    S('4コード進行',5,75,'G Em C D',{tip:'4拍目の「と」で左手を離して次へ。開放弦が鳴ってもOK'}),
+    S('テンポを上げる',5,80,'G Em C D',{tip:'崩れたら次回は5下げる。遅いテンポのほうが走りが出やすい'})],
+ 3:[S('ギターだけで通す',8,80,'G Em C D',{tip:'止まらずに最後まで。最後のテンポが速くなっていないか意識する'}),
+    S('弾きながら数える',4,80,'G Em C D',{tip:'「1と2と」を口に出しながら弾く。歌を乗せる準備'}),
+    S('弾きながら鼻歌',4,80,'G Em C D',{tip:'メロディを「ん」で。ギターの拍が主役'})]
+};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let stages=store.get('stages',null)||clone(DEFAULTS);
+let cur=store.get('stage',1), editing=-1;
+const save=()=>store.set('stages',stages);
+
+/* 編集フォームの項目（ここに足せば画面にも出る） */
+const FIELDS=[['name','名前','text','w'],['min','時間（分）','num'],['bpm','BPM（0=鳴らさない）','num'],
+  ['chords','コード（空白区切り）','text','w'],['bars','1コードの小節数','num'],['on','鳴らす小節','num'],
+  ['off','消す小節（0=消さない）','num'],['rec','終わったら回数を記録','check','w'],['tip','ポイント','text','w']];
+
+function render(){
+  $('tabs').innerHTML=[1,2,3].map(n=>`<button class="${n==cur?'on':''}" data-s="${n}">ステージ${n}</button>`).join('');
+  const st=stages[cur];
+  $('total').textContent=`合計 ${st.reduce((a,s)=>a+Number(s.min||0),0)}分・${st.length}個`;
+  $('list').innerHTML=st.map((s,i)=>`<div class="step"><div class="hd"><b>${i+1}. ${esc(s.name)}</b>
+    <button class="sm" data-up="${i}">↑</button><button class="sm" data-ed="${i}">${editing===i?'閉じる':'編集'}</button></div>
+    <div class="meta">${s.min}分・${s.bpm>0?'♩='+s.bpm:'メトロノームなし'}・${esc(s.chords)}${s.off>0?`・${s.on}小節鳴らして${s.off}小節消す`:''}${s.rec?'・回数を記録':''}</div>
+    ${editing===i?`<div class="form">${FIELDS.map(([k,l,t,w])=>t==='check'
+      ?`<label class="ck ${w||''}"><input type="checkbox" data-f="${k}" ${s[k]?'checked':''}>${l}</label>`
+      :`<div class="${w||''}"><label>${l}</label><input data-f="${k}" ${t==='num'?'type="number" inputmode="decimal" step="any"':''} value="${esc(s[k])}"></div>`).join('')}
+      <div class="w"><button class="sm" data-del="${i}" style="color:var(--bad)">この練習を削除</button></div></div>`:''}</div>`).join('');
+  const h=store.get('hist',[]).filter(x=>x.stage==cur).slice(-5).reverse();
+  $('hist').innerHTML=h.length?'<b>最近の記録</b><br>'+h.map(x=>`${new Date(x.date).toLocaleDateString()}　`+
+    (x.res.length?x.res.map(r=>`${esc(r.name)}（${esc(r.chords)}）${r.val}回`).join('、'):'完了')).join('<br>'):'';
+}
+function esc(v){return String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+document.addEventListener('click',e=>{
+  const d=e.target.dataset; if(!d) return;
+  if(d.s){cur=Number(d.s);editing=-1;store.set('stage',cur);render()}
+  else if(d.ed!==undefined){editing=editing==d.ed?-1:Number(d.ed);render()}
+  else if(d.up!==undefined){const i=Number(d.up),st=stages[cur];if(i>0){[st[i-1],st[i]]=[st[i],st[i-1]];editing=-1;save();render()}}
+  else if(d.del!==undefined){if(confirm('この練習を削除しますか？')){stages[cur].splice(Number(d.del),1);editing=-1;save();render()}}
+});
+$('list').addEventListener('change',e=>{
+  const k=e.target.dataset.f; if(!k||editing<0) return;
+  const s=stages[cur][editing], num=FIELDS.find(f=>f[0]===k)[2]==='num';
+  s[k]=e.target.type==='checkbox'?e.target.checked:num?Math.max(0,Number(e.target.value)||0):e.target.value;
+  save(); render();
+});
+$('add').onclick=()=>{stages[cur].push(S('新しい練習',3,70,'G'));editing=stages[cur].length-1;save();render()};
+$('reset').onclick=()=>{if(confirm(`ステージ${cur}を初期値に戻しますか？`)){stages[cur]=clone(DEFAULTS[cur]);editing=-1;save();render()}};
+render();
+
+/* ===== 音 ===== */
+let ac=null;
+function ensureCtx(){if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}
+function tone(t,f,len,vol){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+len+0.02)}
+const click=(t,ac1)=>tone(t,ac1?2000:1500,0.05,ac1?0.7:0.45);
+const chime=t=>{tone(t,880,0.35,0.4);tone(t+0.18,1320,0.5,0.4)};
+
+/* ===== 練習の進行 ===== */
+let run=null, wake=null;
+const setChord=t=>{const e=$('rChord'),n=[...t].length;e.textContent=t;e.style.fontSize=(n<=3?110:n<=5?72:n<=8?48:34)+'px'};
+const chordsOf=s=>String(s.chords||'').trim().split(/\s+/).filter(Boolean);
+const fmt=x=>{x=Math.max(0,Math.ceil(x));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
+
+$('start').onclick=async()=>{
+  if(!stages[cur].length) return;
+  ensureCtx();
+  try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}
+  run={steps:clone(stages[cur]),i:-1,res:[],timer:null};
+  $('run').classList.add('show');$('rDone').style.display='none';$('rFoot').style.display='flex';
+  next();
+};
+function next(){
+  stopStep();
+  run.i++;
+  if(run.i>=run.steps.length) return finish();
+  const s=run.steps[run.i], ch=chordsOf(s), spb=s.bpm>0?60/s.bpm:0;
+  $('rStep').textContent=`${run.i+1} / ${run.steps.length}`;$('rName').textContent=s.name;$('rTip').textContent=s.tip||'';
+  $('rInput').style.display='none';$('rTip').style.display=s.tip?'block':'none';
+  // メトロノームありは1小節のカウントインのあとから時間を数える
+  const t0=ac.currentTime+0.3, count=spb?4*spb:0;
+  run.cur={s,ch,spb,t0,start:t0+count,end:t0+count+Number(s.min)*60,idx:0,vis:[]};
+  if(!spb){setChord(ch.join(' ⇄ '));$('rNext').textContent='';$('rBar').textContent='';$('dots').style.visibility='hidden'}
+  else $('dots').style.visibility='visible';
+  run.timer=setInterval(tick,25);tick();const c0=run.cur;requestAnimationFrame(()=>draw(c0));
+}
+function tick(){
+  const c=run&&run.cur; if(!c) return;
+  if(c.spb){
+    while(c.t0+c.idx*c.spb<ac.currentTime+0.15){
+      const t=c.t0+c.idx*c.spb, beat=c.idx%4, bar=Math.floor(c.idx/4)-1; // bar -1 = カウントイン
+      let aud=true; if(bar>=0&&c.s.off>0) aud=(bar%(Number(c.s.on||1)+Number(c.s.off)))<Number(c.s.on||1);
+      if(t<c.end){ if(aud) click(t,beat===0); c.vis.push({t,beat,bar,aud}); }
+      c.idx++;
+      if(t>=c.end) break;
+    }
+  }
+  if(ac.currentTime>=c.end){ chime(ac.currentTime+0.05); clearInterval(run.timer); run.timer=null;
+    if(c.s.rec){ $('rInput').style.display='block'; $('rVal').value=''; } else setTimeout(next,1200); }
+}
+function draw(c){
+  if(!run||run.cur!==c) return;
+  const now=ac.currentTime;
+  $('rTime').textContent=now<c.start?'準備':fmt(c.end-now);
+  if(c.spb){
+    let v=null; while(c.vis.length&&c.vis[0].t<=now) v=c.vis.shift();
+    if(v){
+      const n=c.ch.length||1, k=Number(c.s.bars)||1, ci=Math.floor(Math.max(0,v.bar)/k)%n;
+      const dots=$('dots').children;[...dots].forEach((d,i)=>{d.classList.toggle('on',i===v.beat);d.classList.toggle('ac',i===0)});
+      $('dots').classList.toggle('mute',!v.aud);
+      setChord(c.ch[ci]||'');
+      const nb=(Math.max(0,v.bar)+1)%k===0&&v.bar>=0; // 次の小節でコードが変わる
+      $('rNext').textContent=n>1?(nb&&v.beat>=2?'次 ▶ ':'次：')+(c.ch[(ci+1)%n]):'';
+      $('rBar').textContent=v.bar<0?'カウントイン':(v.aud?`${v.bar+1}小節目`:`${v.bar+1}小節目・クリックなし`);
+    }
+  }
+  if(run.timer||now<c.end) requestAnimationFrame(()=>draw(c));
+}
+function stopStep(){if(run&&run.timer){clearInterval(run.timer);run.timer=null}if(run)run.cur=null}
+$('rOk').onclick=()=>{const s=run.steps[run.i];const v=$('rVal').value;
+  if(v!=='')run.res.push({name:s.name,chords:s.chords,val:Number(v)});next()};
+$('rSkip').onclick=()=>{if(ac.state==='suspended')ac.resume();$('rPause').textContent='一時停止';next()};
+$('rPause').onclick=()=>{if(ac.state==='running'){ac.suspend();$('rPause').textContent='再開'}else{ac.resume();$('rPause').textContent='一時停止'}};
+$('rStop').onclick=()=>{if(confirm('練習を終了しますか？'))close()};
+function finish(){
+  stopStep();
+  const h=store.get('hist',[]);h.push({date:Date.now(),stage:cur,res:run.res});store.set('hist',h.slice(-200));
+  ['rStep','rName','rTime','rBar','rChord','rNext'].forEach(id=>$(id).textContent='');
+  $('dots').style.visibility='hidden';$('rTip').style.display='none';$('rFoot').style.display='none';$('rInput').style.display='none';
+  $('rTable').innerHTML=run.res.length?run.res.map(r=>`<tr><td>${esc(r.name)}（${esc(r.chords)}）</td><td>${r.val}回</td></tr>`).join(''):'<tr><td>全部の練習が終わりました</td></tr>';
+  $('rDone').style.display='block';chime(ac.currentTime+0.05);
+}
+$('rClose').onclick=close;
+function close(){stopStep();run=null;if(ac&&ac.state==='suspended')ac.resume();$('rPause').textContent='一時停止';
+  $('run').classList.remove('show');try{if(wake)wake.release()}catch(e){}wake=null;render()}
+</script>
+</body>
+</html>
