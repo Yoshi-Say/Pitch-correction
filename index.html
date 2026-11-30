@@ -41,6 +41,9 @@ a.app:active{background:#252c34}
 <a class="app" href="guitar.html"><div class="ic" style="background:#3d2f17"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ffb74d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3l2-6 3 12 3-9 2 5 2-2h5"/></svg></div>
   <div class="tx"><b>リズムチェッカー</b><p>自由に弾いて、テンポが一定に保てているか（走り・もたり）を確認</p><div class="st" id="s-guitar"></div></div><span class="chev">›</span></a>
 
+<a class="app" href="rec.html"><div class="ic" style="background:#3d2f17"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ffb74d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2" fill="#ffb74d"/></svg></div>
+  <div class="tx"><b>録音チェッカー</b><p>クリック（途中で消える設定可）やドローンを鳴らしながら録音し、波形でずれを確認・WAV保存</p><div class="st" id="s-rec"></div></div><span class="chev">›</span></a>
+
 <h2>リズム</h2>
 <a class="app" href="drum.html"><div class="ic" style="background:#3a1f2b"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#f06292" stroke-width="1.8" stroke-linecap="round"><ellipse cx="12" cy="9" rx="8" ry="3.2"/><path d="M4 9v7c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2V9M8 12v6.8M16 12v6.8M3 3l7 5M21 3l-7 5"/></svg></div>
   <div class="tx"><b>ドラム リズムトレーナー</b><p>流れる譜面に合わせてドラムを叩き、何ms早い・遅いかを分析（10レベル）</p><div class="st" id="s-drum"></div></div><span class="chev">›</span></a>
@@ -54,6 +57,7 @@ try{
   const s=get('strumTrainer.v1').hist||[];if(s.length){const l=s[s.length-1];set('s-strum',`最終 ${d(l.date)}・♩=${l.bpm}・${l.score}点・ばらつき ${l.sd}ms`)}
   const g=get('guitarRhythm.v1').hist||[];if(g.length){const l=g[g.length-1];set('s-guitar',`最終 ${d(l.date)}・♩=${l.bpm}・ばらつき ${l.jit}ms・変化 ${l.drift>0?'+':''}${l.drift}%`)}
   const e=get('earTrainer.v1').hist||[];if(e.length){const l=e[e.length-1],nm={iv:'音程当て',deg:'位置当て',mel:'メロディ',chord:'コード'};set('s-ear',`最終 ${d(l.date)}・${nm[l.mode]} Lv${l.lv+1}・${l.pct}%`)}
+  const rc=get('recChecker.v1').hist||[];if(rc.length){const l=rc[rc.length-1];set('s-rec',`最終 ${d(l.date)}・♩=${l.bpm}・平均 ${l.mean>0?'+':''}${l.mean}ms・ばらつき ${l.sd}ms${l.mut!==null?`・消えた区間 ${l.mut>0?'+':''}${l.mut}ms`:''}`)}
   const dr=get('drumTrainer.v1').hist||[];if(dr.length){const l=dr[dr.length-1];set('s-drum',`最終 ${d(l.date)}・Lv${l.lv+1}・${l.score}点・ばらつき ${l.sd}ms`)}
 }catch(e){}
 </script>
