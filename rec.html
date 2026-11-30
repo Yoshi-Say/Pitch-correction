@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#111418">
+<title>録音チェッカー</title>
+<style>
+:root{
+  --bg:#111418; --card:#1b2026; --card2:#252c34; --text:#e8eaed; --sub:#9aa3ad; --line:#2e353d;
+  --accent:#4fc3f7; --rec:#e5484d; --good:#66bb6a; --warn:#ffb74d; --bad:#ef5350;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{max-width:560px;margin:0 auto}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+  -webkit-text-size-adjust:100%;}
+body{padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom));}
+header{padding:14px 16px 4px;}
+header h1{font-size:20px;margin:0}
+header p{margin:4px 0 0;color:var(--sub);font-size:13px}
+.card{background:var(--card);margin:12px;border-radius:14px;padding:14px;
+}
+.card h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0;flex-wrap:wrap}
+.row label{font-size:14px;color:var(--sub);min-width:84px}
+.grow{flex:1}
+select,input[type=number]{font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card2);color:var(--text)}
+input[type=number]{width:76px;text-align:center}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--accent)}
+button{font-size:15px;border:none;border-radius:10px;padding:10px 14px;background:var(--card2);color:var(--accent);font-weight:600}
+button:disabled{opacity:.4}
+button.primary{background:var(--accent);color:#0d1b24}
+button.small{padding:6px 10px;font-size:14px}
+button.on{background:var(--accent);color:#0d1b24}
+.switch{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--text);font-weight:normal}
+.switch input{width:20px;height:20px;accent-color:var(--accent)}
+.bpm{display:flex;align-items:center;gap:6px}
+.bpm button{width:40px;padding:8px 0}
+#recBtn{width:100%;font-size:18px;padding:16px;background:var(--rec);color:#fff;border-radius:14px}
+#recBtn.recording{background:#3a424c}
+.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;flex:1}
+.meter>div{height:100%;width:0;background:var(--good);transition:width .05s}
+.meter.clip>div{background:var(--bad)}
+.status{font-size:13px;color:var(--sub);min-height:1.2em}
+#time{font-variant-numeric:tabular-nums;font-size:22px;font-weight:600;min-width:72px}
+.cvwrap{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;touch-action:pan-y;background:#15191e}
+canvas{display:block;width:100%;height:210px}
+.zoom{display:flex;gap:6px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+.tile{background:var(--bg);border-radius:10px;padding:10px}
+.tile .k{font-size:12px;color:var(--sub)}
+.tile .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.tile .s{font-size:12px;color:var(--sub)}
+.verdict{margin-top:10px;font-size:14px;line-height:1.6;background:#16384a;border-radius:10px;padding:10px}
+table.gaps{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+table.gaps th,table.gaps td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;font-variant-numeric:tabular-nums}
+.legend{font-size:12px;color:var(--sub);line-height:1.6;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 8px;vertical-align:-1px}
+details{font-size:14px;line-height:1.7}
+details summary{font-weight:600;cursor:pointer}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <p><a href="index.html" style="color:var(--accent);text-decoration:none;font-size:14px">‹ メニュー</a></p>
+  <h1>録音チェッカー</h1>
+  <p>クリックとドローンを鳴らしながら録音し、ズレを波形で確認します</p>
+</header>
+
+<section class="card">
+  <h2>メトロノーム <label class="switch"><input type="checkbox" id="m_en" checked>録音中に鳴らす</label></h2>
+  <div class="row">
+    <label>テンポ</label>
+    <div class="bpm"><button id="m_minus" class="small">−</button><input type="number" id="m_bpm" min="30" max="240" value="70"><button id="m_plus" class="small">＋</button></div>
+    <span class="status">BPM</span>
+  </div>
+  <div class="row"><input type="range" id="m_bpmR" min="30" max="240" value="70"></div>
+  <div class="row">
+    <label>拍子</label>
+    <select id="m_meter"><option value="4">4拍子</option><option value="3">3拍子</option></select>
+    <select id="m_mode">
+      <option value="accent">1拍目を強調</option>
+      <option value="all">全拍同じ</option>
+      <option value="24">2・4拍だけ鳴らす</option>
+    </select>
+  </div>
+  <div class="row">
+    <label>消える小節</label>
+    <select id="m_on"></select><span class="status">鳴らして</span>
+    <select id="m_off"></select><span class="status">消す</span>
+  </div>
+  <div class="row">
+    <label class="switch"><input type="checkbox" id="m_count" checked>カウントイン1小節（常に鳴る）</label>
+  </div>
+  <div class="row"><label>音量</label><input type="range" id="m_vol" min="0" max="1" step="0.01" value="0.6"></div>
+  <div class="row"><button id="m_prev">試し鳴らし</button></div>
+</section>
+
+<section class="card">
+  <h2>ドローン <label class="switch"><input type="checkbox" id="d_en">録音中に鳴らす</label></h2>
+  <div class="row">
+    <label>基準音</label>
+    <select id="d_note"></select>
+    <select id="d_oct"><option value="2">低い</option><option value="3" selected>中</option><option value="4">高い</option></select>
+    <span class="status" id="d_name"></span>
+  </div>
+  <div class="row"><label>音量</label><input type="range" id="d_vol" min="0" max="1" step="0.01" value="0.35"></div>
+  <div class="row"><button id="d_prev">試し鳴らし</button></div>
+</section>
+
+<section class="card">
+  <h2>録音</h2>
+  <button id="recBtn">● 録音開始</button>
+  <div class="row">
+    <span id="time">0:00</span>
+    <div class="meter" id="lvl"><div></div></div>
+  </div>
+  <div class="status" id="recStatus">イヤホンは外し、スピーカーで鳴らすのがおすすめです</div>
+  <div class="row">
+    <label>遅延補正</label>
+    <input type="number" id="c_off" value="0" step="1"><span class="status">ms</span>
+    <button id="c_btn" class="small">自動で測る</button>
+  </div>
+  <div class="status" id="calStatus">初回は「自動で測る」を押してください（静かな場所で約6秒）</div>
+</section>
+
+<section class="card hidden" id="res">
+  <h2>結果</h2>
+  <div class="cvwrap" id="cvwrap"><canvas id="cv"></canvas></div>
+  <div class="legend">
+    <i style="background:#4fc3f7"></i>鳴ったクリック
+    <i style="background:#56606b"></i>消えた拍
+    <i style="background:#2a3038"></i>消えた小節
+    <br>上の▼：<i style="background:#66bb6a"></i>±20ms以内<i style="background:#ffb74d"></i>±40ms以内<i style="background:#ef5350"></i>それ以上
+  </div>
+  <div class="row"><input type="range" id="pos" min="0" max="0" step="0.01" value="0"></div>
+  <div class="row zoom">
+    <button class="small" data-z="all">全体</button>
+    <button class="small" data-z="10">10秒</button>
+    <button class="small" data-z="4">4秒</button>
+    <button class="small" data-z="2">2秒</button>
+  </div>
+  <div class="row">
+    <button id="p_play" class="primary">▶ 再生</button>
+    <button id="p_top" class="small">先頭へ</button>
+    <label class="switch"><input type="checkbox" id="p_over">再生時に全拍のクリックを重ねる</label>
+  </div>
+  <div class="row">
+    <label>判定の細かさ</label>
+    <select id="a_sub"><option value="1">4分音符</option><option value="2" selected>8分音符</option></select>
+  </div>
+  <div class="row">
+    <label>検出感度</label>
+    <input type="range" id="a_sens" min="0" max="1" step="0.05" value="0.5">
+  </div>
+  <div id="stats"></div>
+  <div class="row">
+    <button id="s_save">WAVで保存</button>
+    <button id="s_share" class="hidden">共有</button>
+  </div>
+</section>
+
+<section class="card">
+  <details>
+    <summary>使い方とコツ</summary>
+    <p>1. 初回だけ「遅延補正 → 自動で測る」を押します。スピーカーから鳴るクリックを録音して、iPhoneの音の遅れを測ります。</p>
+    <p>2. メトロノームやドローンを設定して「録音開始」。カウントイン1小節のあとから判定します。</p>
+    <p>3. 停止すると波形が出ます。▼が自分の音、縦線がクリックです。▼の数字は＋が遅れ（もたり）、−が早い（走り）です。</p>
+    <p>・クリック音は高い音にしてあり、解析では高音を除いて自分の音だけを拾います。ギターや声は拾えますが、とても小さい音は感度を上げてください。</p>
+    <p>・Bluetoothイヤホンをつけたまま録音すると、音質が電話並みに落ち、遅れも大きくなります。</p>
+    <p>・録音中は画面を閉じたり別アプリに切り替えたりしないでください。</p>
+  </details>
+</section>
+
+<script>
+'use strict';
+//<analysis>
+/* ===== 解析（純粋関数） ===== */
+function biquad(data, sr, type, f, q, out){
+  const w = 2*Math.PI*f/sr, cs = Math.cos(w), sn = Math.sin(w), a = sn/(2*q);
+  let b0,b1,b2;
+  if(type === 'lp'){ b0=(1-cs)/2; b1=1-cs; b2=(1-cs)/2; }
+  else if(type === 'notch'){ b0=1; b1=-2*cs; b2=1; }
+  else { b0=(1+cs)/2; b1=-(1+cs); b2=(1+cs)/2; }
+  const a0=1+a, a1=-2*cs, a2=1-a;
+  out = out || new Float32Array(data.length);
+  let x1=0,x2=0,y1=0,y2=0;
+  for(let i=0;i<data.length;i++){
+    const x=data[i];
+    const y=(b0*x+b1*x1+b2*x2-a1*y1-a2*y2)/a0;
+    x2=x1; x1=x; y2=y1; y1=y; out[i]=y;
+  }
+  return out;
+}
+
+/* フレームごとのエネルギー(dB) */
+function frameDb(sig, hop, win, nF){
+  const le = new Float32Array(nF);
+  for(let f=0; f<nF; f++){
+    let s=0; const o=f*hop;
+    for(let i=0;i<win;i++){ const v=sig[o+i]; s+=v*v; }
+    le[f] = 10*Math.log10(s/win + 1e-12);
+  }
+  return le;
+}
+/* エネルギーの立ち上がりで音の出だしを検出する。
+   sig: 全体の信号（音量の足切りに使う）、bands: 帯域ごとの信号（省略時は sig のみ）
+   帯域ごとに立ち上がりを見るので、ドローンのような鳴りっぱなしの音に埋もれにくい。
+   sens: 0(鈍い)〜1(敏感) */
+function detectOnsets(sig, sr, sens, minGap, bands){
+  sens = sens===undefined ? 0.5 : sens;
+  minGap = minGap || 0.07;
+  bands = bands && bands.length ? bands : [sig];
+  const hop = Math.max(1, Math.round(sr*0.005)), win = hop*2;
+  const nF = Math.floor((sig.length - win)/hop);
+  if(nF < 4) return [];
+  const le = frameDb(sig, hop, win, nF);
+  let maxDb = -200; for(let f=0; f<nF; f++) if(le[f]>maxDb) maxDb=le[f];
+  const gate = Math.max(maxDb - (30 + sens*20), -70);
+  const thr = 12 - sens*8;
+  const d = new Float32Array(nF);
+  const rises = bands.map(b => {
+    const lb = b === sig ? le : frameDb(b, hop, win, nF);
+    const r = new Float32Array(nF);
+    for(let f=2; f<nF; f++) r[f] = Math.max(0, lb[f]-lb[f-2]);
+    return r;
+  });
+  if(rises.length === 1) d.set(rises[0]);
+  else {
+    // 上位2帯域の平均。1帯域だけの立ち上がり（クリックの漏れなど）は無視する
+    for(let f=2; f<nF; f++){
+      let a=0, b=0;
+      for(const r of rises){ const v=r[f]; if(v>a){ b=a; a=v; } else if(v>b) b=v; }
+      d[f] = b >= 1.5 ? (a+b)/2 : 0;
+    }
+  }
+  const res = [];
+  let last = -1e9;
+  for(let f=2; f<nF-1; f++){
+    if(d[f] >= thr && d[f] >= d[f-1] && d[f] > d[f+1] && le[f] > gate){
+      const t = (f*hop + win*0.5)/sr - 0.005;
+      if(t - last >= minGap){ res.push({t, s:d[f]}); last = t; }
+    }
+  }
+  return res;
+}
+
+/* 1拍ごとの情報（鳴るか・小節の何拍目か） */
+function beatInfo(idx, s){
+  const meter = s.meter;
+  const bar = Math.floor(idx/meter), beat = idx % meter;
+  const countBars = s.countIn ? 1 : 0;
+  const count = bar < countBars;
+  let audibleBar = true;
+  if(!count && s.offBars > 0){
+    const cycle = s.onBars + s.offBars;
+    audibleBar = ((bar - countBars) % cycle) < s.onBars;
+  }
+  let audibleBeat = true;
+  if(!count && s.mode === '24' && meter === 4) audibleBeat = (beat === 1 || beat === 3);
+  const accent = beat === 0 && (s.mode === 'accent' || count);
+  return {bar, beat, count, audibleBar, audible: audibleBar && audibleBeat, accent};
+}
+
+function mean(a){ return a.length ? a.reduce((x,y)=>x+y,0)/a.length : NaN; }
+function sd(a){ if(a.length<2) return NaN; const m=mean(a); return Math.sqrt(a.reduce((x,y)=>x+(y-m)*(y-m),0)/(a.length-1)); }
+function median(a){ if(!a.length) return NaN; const b=a.slice().sort((x,y)=>x-y); const m=b.length>>1; return b.length%2 ? b[m] : (b[m-1]+b[m])/2; }
+
+/* rec: {data, sr, beats:[{rt,bar,beat,count,audibleBar}], metro:{bpm,meter}|null, dur}
+   opt: {offset(秒), sub(1|2), sens} */
+function analyze(rec, opt){
+  // クリック(4kHz付近)を急な低域通過で落とし、ドローンの音は帯域除去で消してから、
+  // 低・中・高の3帯域で立ち上がりを見る
+  // 長い録音でもメモリを使いすぎないよう、低域通過のあと約6kHzに間引いてから解析する
+  let lp = biquad(rec.data, rec.sr, 'lp', 1400, 0.707);
+  for(let i=0;i<3;i++) biquad(lp, rec.sr, 'lp', 1400, 0.707, lp);
+  const D = Math.max(1, Math.floor(rec.sr/6000)), dsr = rec.sr/D;
+  const ds = new Float32Array(Math.floor(lp.length/D));
+  for(let i=0;i<ds.length;i++) ds[i] = lp[i*D];
+  lp = null;
+  if(rec.droneHz){
+    for(const h of [1,2,3]){ const f = rec.droneHz*h; if(f < dsr/2*0.9) biquad(ds, dsr, 'notch', f, 6, ds); }
+  }
+  const mid = biquad(ds, dsr, 'hp', 250, 0.707); biquad(mid, dsr, 'lp', 700, 0.707, mid);
+  const bands = [ biquad(ds, dsr, 'lp', 250, 0.707), mid, biquad(ds, dsr, 'hp', 700, 0.707) ];
+  const onsets = detectOnsets(ds, dsr, opt.sens, 0.07, bands);
+  const out = {onsets, scored:[], grid:[], stats:null};
+  if(!rec.metro || !rec.beats.length) return out;
+  const spb = 60/rec.metro.bpm, step = spb/opt.sub;
+  const bs = rec.beats.filter(b => !b.count);
+  if(!bs.length) return out;
+  for(const b of bs){
+    for(let k=0;k<opt.sub;k++){
+      const t = b.rt + opt.offset + k*step;
+      if(t >= 0 && t <= rec.dur) out.grid.push({t, bar:b.bar, audibleBar:b.audibleBar, onBeat:k===0});
+    }
+  }
+  if(!out.grid.length) return out;
+  const g0 = out.grid[0].t, lastT = out.grid[out.grid.length-1].t;
+  for(const o of onsets){
+    if(o.t < g0 - step/2 || o.t > lastT + step/2) continue;
+    let i = Math.round((o.t - g0)/step);
+    i = Math.max(0, Math.min(out.grid.length-1, i));
+    const g = out.grid[i];
+    o.dev = (o.t - g.t)*1000;
+    o.g = g;
+    out.scored.push(o);
+  }
+  const all = out.scored.map(o=>o.dev);
+  const aud = out.scored.filter(o=>o.g.audibleBar).map(o=>o.dev);
+  const mut = out.scored.filter(o=>!o.g.audibleBar).map(o=>o.dev);
+  // 時間とズレの回帰（だんだん走る/遅れる）
+  let slope = NaN;
+  if(out.scored.length >= 6){
+    const xs = out.scored.map(o=>o.t), ys = all;
+    const mx = mean(xs), my = mean(ys);
+    let num=0, den=0;
+    for(let i=0;i<xs.length;i++){ num+=(xs[i]-mx)*(ys[i]-my); den+=(xs[i]-mx)*(xs[i]-mx); }
+    if(den > 0) slope = num/den*10; // ms / 10秒
+  }
+  // 消えた区間ごと
+  const gaps = [];
+  let cur = null;
+  for(const g of out.grid){
+    if(!g.audibleBar){
+      if(!cur || g.bar > cur.lastBar + 1){ cur = {firstBar:g.bar, lastBar:g.bar, t0:g.t, t1:g.t, devs:[]}; gaps.push(cur); }
+      cur.lastBar = g.bar; cur.t1 = g.t;
+    }
+  }
+  for(const o of out.scored){
+    if(o.g.audibleBar) continue;
+    const gp = gaps.find(x => o.g.bar >= x.firstBar && o.g.bar <= x.lastBar);
+    if(gp) gp.devs.push(o.dev);
+  }
+  const after = []; // 消えた区間の直後にクリックが戻った最初の拍
+  for(const gp of gaps){
+    const back = out.scored.find(o => o.g.audibleBar && o.g.bar === gp.lastBar+1 && o.g.onBeat);
+    gp.back = back ? back.dev : NaN;
+    gp.last = gp.devs.length ? gp.devs[gp.devs.length-1] : NaN;
+    if(back) after.push(back.dev);
+  }
+  out.stats = {
+    n: all.length, onsetsTotal: onsets.length, mean: mean(all), sd: sd(all), medAbs: median(all.map(Math.abs)),
+    audMean: mean(aud), audSd: sd(aud), audN: aud.length,
+    mutMean: mean(mut), mutSd: sd(mut), mutN: mut.length,
+    slope, gaps, grid: out.grid.length
+  };
+  return out;
+}
+
+/* キャリブレーション：期待時刻のあとに最初に来た立ち上がりまでの遅れの中央値 */
+function measureLatency(data, sr, beatTimes){
+  const hp = biquad(biquad(data, sr, 'hp', 2000, 0.707), sr, 'hp', 2000, 0.707);
+  const on = detectOnsets(hp, sr, 0.6, 0.1);
+  const delays = [];
+  for(const bt of beatTimes){
+    const o = on.find(x => x.t >= bt - 0.02 && x.t <= bt + 0.5);
+    if(o) delays.push(o.t - bt);
+  }
+  return {delays, latency: delays.length >= 5 ? median(delays) : NaN, spread: sd(delays)};
+}
+
+function encodeWav(data, sr){
+  const n = data.length, buf = new ArrayBuffer(44 + n*2), v = new DataView(buf);
+  const ws = (o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i, s.charCodeAt(i)); };
+  ws(0,'RIFF'); v.setUint32(4, 36+n*2, true); ws(8,'WAVE'); ws(12,'fmt ');
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+  ws(36,'data'); v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){ const s=Math.max(-1,Math.min(1,data[i])); v.setInt16(44+i*2, s<0?s*0x8000:s*0x7fff, true); }
+  return buf;
+}
+//</analysis>
+
+/* ===== 共通 ===== */
+const $ = id => document.getElementById(id);
+const NOTE_JA = ['ド','ド#','レ','レ#','ミ','ファ','ファ#','ソ','ソ#','ラ','ラ#','シ'];
+const NOTE_EN = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const store = {
+  get(k,d){ try{ const v=localStorage.getItem('recchk.'+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem('recchk.'+k, JSON.stringify(v)); }catch(e){} }
+};
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const fmtMs = v => isNaN(v) ? '—' : (v>0?'+':'') + Math.round(v);
+const fmtTime = s => { s=Math.max(0,s); const m=Math.floor(s/60); const ss=Math.floor(s%60); return m+':'+String(ss).padStart(2,'0'); };
+
+let ac = null, master = null;
+function ensureCtx(){
+  if(!ac){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ac = new AC();
+    master = ac.createGain(); master.connect(ac.destination);
+  }
+  if(ac.state !== 'running') ac.resume();
+  return ac;
+}
+function setSession(type){
+  try{ if(navigator.audioSession) navigator.audioSession.type = type; }catch(e){}
+}
+
+/* ===== 音 ===== */
+function clickAt(t, accent, vol){
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine';
+  o.frequency.value = accent ? 4800 : 4000;
+  const v = Math.max(0.0001, vol * (accent ? 1 : 0.75));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t+0.001);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+0.035);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(t+0.05);
+  return {o, t};
+}
+
+class Metronome{
+  constructor(){ this.timer=null; this.beats=[]; this.oscs=[]; }
+  begin(at, s, log, maxBeats){
+    this.stop();
+    this.s=s; this.at=at; this.idx=0; this.log=!!log; this.max=maxBeats||Infinity; this.beats=[]; this.oscs=[];
+    this.timer = setInterval(()=>this.tick(), 25);
+    this.tick();
+  }
+  tick(){
+    const spb = 60/this.s.bpm;
+    while(this.idx < this.max){
+      const t = this.at + this.idx*spb;
+      if(t > ac.currentTime + 0.15) break;
+      const info = beatInfo(this.idx, this.s);
+      if(info.audible) this.oscs.push(clickAt(t, info.accent, this.s.vol));
+      if(this.log) this.beats.push(Object.assign({t, idx:this.idx}, info));
+      this.idx++;
+    }
+    if(this.oscs.length > 64) this.oscs = this.oscs.filter(x => x.t > ac.currentTime - 0.1);
+    if(this.idx >= this.max) this.stopTimer();
+  }
+  stopTimer(){ if(this.timer){ clearInterval(this.timer); this.timer=null; } }
+  stop(){
+    this.stopTimer();
+    if(ac){ const now=ac.currentTime; this.oscs.forEach(x=>{ if(x.t>now){ try{x.o.stop();}catch(e){} } }); }
+    this.oscs=[];
+  }
+  get running(){ return !!this.timer; }
+}
+
+const Drone = {
+  nodes:null,
+  start(s){
+    this.stop();
+    const t = ac.currentTime, f = 440*Math.pow(2,(s.midi-69)/12);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(s.vol*0.5, t+0.3);
+    g.connect(master);
+    const mk = (type, freq, lvl) => { const o=ac.createOscillator(), og=ac.createGain(); o.type=type; o.frequency.value=freq; og.gain.value=lvl; o.connect(og); og.connect(g); o.start(t); return o; };
+    // 低い音はiPhoneのスピーカーで聞こえにくいので倍音を足す
+    const oscs = [mk('sine',f,1), mk('triangle',f,0.35), mk('sine',f*2,0.35), mk('sine',f*3,0.12)];
+    this.nodes = {g, oscs, freq:f};
+  },
+  setVol(v){ if(this.nodes) this.nodes.g.gain.setTargetAtTime(v*0.5, ac.currentTime, 0.05); },
+  stop(){
+    if(!this.nodes) return;
+    const {g, oscs} = this.nodes, t = ac.currentTime;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t+0.15);
+    oscs.forEach(o => { try{o.stop(t+0.2);}catch(e){} });
+    this.nodes = null;
+  },
+  get running(){ return !!this.nodes; },
+  get freq(){ return this.nodes ? this.nodes.freq : 0; }
+};
+
+/* ===== 設定UI ===== */
+(function initSelects(){
+  for(let i=1;i<=8;i++) $('m_on').add(new Option(i+'小節', i));
+  for(let i=0;i<=8;i++) $('m_off').add(new Option(i===0?'消さない':i+'小節', i));
+  $('m_on').value = 2; $('m_off').value = 0;
+  for(let i=0;i<12;i++) $('d_note').add(new Option(NOTE_JA[i]+'（'+NOTE_EN[i]+'）', i));
+})();
+const FIELDS = ['m_en','m_bpm','m_meter','m_mode','m_on','m_off','m_count','m_vol','d_en','d_note','d_oct','d_vol','c_off','a_sub','a_sens','p_over'];
+function loadSettings(){
+  const s = store.get('settings', null);
+  if(!s) return;
+  FIELDS.forEach(id => { if(s[id] === undefined) return; const el=$(id); if(el.type==='checkbox') el.checked=s[id]; else el.value=s[id]; });
+  $('m_bpmR').value = $('m_bpm').value;
+}
+function saveSettings(){
+  const s = {};
+  FIELDS.forEach(id => { const el=$(id); s[id] = el.type==='checkbox' ? el.checked : el.value; });
+  store.set('settings', s);
+}
+loadSettings();
+
+function getMetro(){
+  let bpm = Math.round(Number($('m_bpm').value)) || 70;
+  bpm = Math.max(30, Math.min(240, bpm));
+  const offBars = Number($('m_off').value);
+  return { enabled: $('m_en').checked, bpm, meter: Number($('m_meter').value), mode: $('m_mode').value,
+    onBars: Math.max(1, Number($('m_on').value)), offBars, countIn: $('m_count').checked, vol: Number($('m_vol').value) };
+}
+function getDrone(){
+  const pc = Number($('d_note').value), oct = Number($('d_oct').value);
+  return { enabled: $('d_en').checked, midi: 12*(oct+1)+pc, vol: Number($('d_vol').value), name: NOTE_JA[pc]+'（'+NOTE_EN[pc]+oct+'）' };
+}
+function updateDroneName(){ $('d_name').textContent = getDrone().name; }
+updateDroneName();
+
+const preview = new Metronome();
+function setBpm(v){
+  v = Math.max(30, Math.min(240, Math.round(v)||70));
+  $('m_bpm').value = v; $('m_bpmR').value = v;
+  onMetroChange();
+}
+function onMetroChange(){
+  saveSettings();
+  if(preview.running){ ensureCtx(); preview.begin(ac.currentTime+0.1, getMetro(), false); }
+}
+$('m_minus').onclick = () => setBpm(Number($('m_bpm').value)-1);
+$('m_plus').onclick = () => setBpm(Number($('m_bpm').value)+1);
+$('m_bpm').onchange = () => setBpm(Number($('m_bpm').value));
+$('m_bpmR').oninput = () => setBpm(Number($('m_bpmR').value));
+['m_meter','m_mode','m_on','m_off','m_count','m_vol','m_en'].forEach(id => $(id).onchange = onMetroChange);
+$('m_vol').oninput = onMetroChange;
+
+$('m_prev').onclick = () => {
+  ensureCtx();
+  if(preview.running){ preview.stop(); $('m_prev').classList.remove('on'); $('m_prev').textContent='試し鳴らし'; }
+  else { preview.begin(ac.currentTime+0.1, getMetro(), false); $('m_prev').classList.add('on'); $('m_prev').textContent='■ 止める'; }
+};
+function stopPreviewMetro(){ preview.stop(); $('m_prev').classList.remove('on'); $('m_prev').textContent='試し鳴らし'; }
+
+let droneByRec = false;
+function setDroneBtn(){ const on=Drone.running; $('d_prev').classList.toggle('on', on); $('d_prev').textContent = on ? '■ 止める' : '試し鳴らし'; }
+$('d_prev').onclick = () => { ensureCtx(); if(Drone.running){ Drone.stop(); droneByRec=false; } else { Drone.start(getDrone()); } setDroneBtn(); };
+['d_note','d_oct'].forEach(id => $(id).onchange = () => { saveSettings(); updateDroneName(); if(Drone.running){ Drone.start(getDrone()); } });
+$('d_vol').oninput = () => { saveSettings(); Drone.setVol(Number($('d_vol').value)); };
+$('d_en').onchange = saveSettings;
+
+/* ===== 録音 ===== */
+const WORKLET = `class RecProc extends AudioWorkletProcessor{
+  constructor(){super();this.on=true;this.first=true;this.buf=new Float32Array(2048);this.n=0;
+    this.port.onmessage=e=>{if(e.data==='stop'){if(this.n)this.port.postMessage({d:this.buf.slice(0,this.n)});this.n=0;this.port.postMessage({end:true});this.on=false;}};}
+  process(inputs){
+    if(!this.on)return false;
+    const c=inputs[0]&&inputs[0][0];
+    if(c&&c.length){
+      if(this.first){this.first=false;this.port.postMessage({t0:currentTime});}
+      let i=0;
+      while(i<c.length){const k=Math.min(c.length-i,this.buf.length-this.n);this.buf.set(c.subarray(i,i+k),this.n);this.n+=k;i+=k;
+        if(this.n===this.buf.length){this.port.postMessage({d:this.buf.slice(0)});this.n=0;}}
+    }
+    return true;}
+}
+registerProcessor('rec-proc',RecProc);`;
+let workletReady = false, workletFailed = false;
+
+async function openMic(){
+  return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1}});
+}
+
+async function startCapture(stream, onChunk){
+  const src = ac.createMediaStreamSource(stream);
+  const sink = ac.createGain(); sink.gain.value = 0; sink.connect(ac.destination);
+  const chunks = []; let t0 = null, node = null, isSP = false;
+  let endResolve; const ended = new Promise(r => endResolve = r);
+  if(ac.audioWorklet && !workletFailed){
+    try{
+      if(!workletReady){
+        const url = URL.createObjectURL(new Blob([WORKLET], {type:'application/javascript'}));
+        await ac.audioWorklet.addModule(url);
+        workletReady = true;
+      }
+      node = new AudioWorkletNode(ac, 'rec-proc', {numberOfInputs:1, numberOfOutputs:1, outputChannelCount:[1]});
+      node.port.onmessage = e => {
+        const m = e.data;
+        if(m.t0 !== undefined) t0 = m.t0;
+        if(m.d){ chunks.push(m.d); if(onChunk) onChunk(m.d); }
+        if(m.end) endResolve();
+      };
+      src.connect(node); node.connect(sink);
+    }catch(err){ workletFailed = true; node = null; }
+  }
+  if(!node){
+    isSP = true;
+    node = ac.createScriptProcessor(4096, 1, 1);
+    node.onaudioprocess = e => {
+      const d = new Float32Array(e.inputBuffer.getChannelData(0));
+      if(t0 === null) t0 = (typeof e.playbackTime === 'number' ? e.playbackTime : ac.currentTime) - e.inputBuffer.duration;
+      chunks.push(d); if(onChunk) onChunk(d);
+    };
+    src.connect(node); node.connect(sink);
+  }
+  return {
+    async stop(){
+      if(!isSP){ node.port.postMessage('stop'); await Promise.race([ended, sleep(600)]); }
+      try{ src.disconnect(); node.disconnect(); sink.disconnect(); }catch(e){}
+      let len = 0; chunks.forEach(c => len += c.length);
+      const data = new Float32Array(len); let o = 0;
+      chunks.forEach(c => { data.set(c, o); o += c.length; });
+      return {data, t0: t0===null ? 0 : t0, sr: ac.sampleRate};
+    }
+  };
+}
+
+let recState = null; // 録音中の状態
+let wakeLock = null;
+async function lockScreen(){ try{ if('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); }catch(e){} }
+function unlockScreen(){ try{ if(wakeLock) wakeLock.release(); }catch(e){} wakeLock = null; }
+
+let lvlPeak = 0;
+function onLevel(d){
+  let p = 0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>p) p=a; }
+  lvlPeak = Math.max(p, lvlPeak*0.85);
+}
+function lvlLoop(){
+  if(!recState) { $('lvl').firstElementChild.style.width='0'; return; }
+  const db = 20*Math.log10(lvlPeak+1e-6);
+  const w = Math.max(0, Math.min(100, (db+60)/60*100));
+  $('lvl').firstElementChild.style.width = w+'%';
+  $('lvl').classList.toggle('clip', lvlPeak > 0.97);
+  $('time').textContent = fmtTime(ac.currentTime - recState.startAt);
+  requestAnimationFrame(lvlLoop);
+}
+
+$('recBtn').onclick = () => { if(recState) stopRecording(); else startRecording(); };
+
+async function startRecording(){
+  ensureCtx();
+  stopPlay();
+  setSession('play-and-record');
+  $('recBtn').disabled = true;
+  let stream;
+  try{ stream = await openMic(); }
+  catch(e){
+    $('recBtn').disabled = false;
+    $('recStatus').textContent = 'マイクが使えません。設定アプリ → Safari → マイク で許可してください。';
+    setSession('auto'); return;
+  }
+  ensureCtx();
+  stopPreviewMetro();
+  const cap = await startCapture(stream, onLevel);
+  const ms = getMetro(), ds = getDrone();
+  const startAt = ac.currentTime + 0.4;
+  const metro = new Metronome();
+  if(ms.enabled) metro.begin(startAt, ms, true);
+  if(ds.enabled && !Drone.running){ Drone.start(ds); droneByRec = true; setDroneBtn(); }
+  recState = {stream, cap, metro, ms: ms.enabled ? ms : null, startAt, droneHz: Drone.freq};
+  lockScreen();
+  $('recBtn').disabled = false;
+  $('recBtn').classList.add('recording'); $('recBtn').textContent = '■ 停止';
+  $('recStatus').textContent = ms.enabled ? (ms.countIn ? 'カウントイン1小節のあとから判定します' : '録音中') : '録音中（メトロノームなし：ズレ判定はしません）';
+  lvlLoop();
+}
+
+async function stopRecording(){
+  const st = recState; if(!st) return;
+  $('recBtn').disabled = true;
+  const stopT = ac.currentTime;
+  st.metro.stop();
+  if(droneByRec){ Drone.stop(); droneByRec = false; setDroneBtn(); }
+  const r = await st.cap.stop();
+  st.stream.getTracks().forEach(t => t.stop());
+  recState = null;
+  unlockScreen();
+  setSession('auto');
+  $('recBtn').disabled = false;
+  $('recBtn').classList.remove('recording'); $('recBtn').textContent = '● 録音開始';
+  // 録音の先頭（無音の準備時間）を少し残して使う
+  const dur = r.data.length / r.sr;
+  const beats = st.metro.beats.filter(b => b.t <= stopT).map(b => ({rt: b.t - r.t0, bar:b.bar, beat:b.beat, count:b.count, audibleBar:b.audibleBar, audible:b.audible, accent:b.accent}));
+  if(dur < 0.5){ $('recStatus').textContent = '録音が短すぎます'; return; }
+  let peak = 0; for(let i=0;i<r.data.length;i++){ const a=Math.abs(r.data[i]); if(a>peak) peak=a; }
+  rec = {data:r.data, sr:r.sr, beats, metro: st.ms, dur, peak, droneHz: st.droneHz || 0, date:new Date(), buffer:null};
+  $('recStatus').textContent = '録音 ' + fmtTime(dur) + '。下に結果を表示しました';
+  showResult();
+}
+
+/* ===== キャリブレーション ===== */
+$('c_off').onchange = () => { saveSettings(); if(rec) runAnalysis(); };
+$('c_btn').onclick = async () => {
+  if(recState) return;
+  ensureCtx(); stopPlay(); stopPreviewMetro();
+  const wasDrone = Drone.running; if(wasDrone){ Drone.stop(); setDroneBtn(); }
+  setSession('play-and-record');
+  $('c_btn').disabled = true; $('recBtn').disabled = true;
+  $('calStatus').textContent = '測定中… 静かにしてください';
+  let stream;
+  try{ stream = await openMic(); }
+  catch(e){ $('calStatus').textContent = 'マイクが使えません'; $('c_btn').disabled=false; $('recBtn').disabled=false; setSession('auto'); return; }
+  ensureCtx();
+  const cap = await startCapture(stream, null);
+  const s = {bpm:100, meter:4, mode:'all', onBars:1, offBars:0, countIn:false, vol:Math.max(0.7, Number($('m_vol').value))};
+  const m = new Metronome(); const at = ac.currentTime + 0.5;
+  m.begin(at, s, true, 10);
+  await sleep((0.5 + 10*0.6 + 0.6)*1000);
+  m.stop();
+  const r = await cap.stop();
+  stream.getTracks().forEach(t => t.stop());
+  setSession('auto');
+  const res = measureLatency(r.data, r.sr, m.beats.map(b => b.t - r.t0));
+  $('c_btn').disabled = false; $('recBtn').disabled = false;
+  if(isNaN(res.latency)){
+    $('calStatus').textContent = 'クリックをうまく拾えませんでした。音量を上げ、イヤホンを外してもう一度試してください（'+res.delays.length+'/10）';
+    return;
+  }
+  const ms = Math.round(res.latency*1000);
+  if(!isNaN(res.spread) && res.spread > 0.03){
+    $('calStatus').textContent = '測定値のばらつきが大きすぎました（±' + Math.round(res.spread*1000) + 'ms）。周りの音を減らして、もう一度試してください。補正値は変えていません';
+    return;
+  }
+  $('c_off').value = ms; saveSettings();
+  $('calStatus').textContent = '遅れは約 ' + ms + 'ms でした（ばらつき ±' + (isNaN(res.spread)?'—':Math.round(res.spread*1000)) + 'ms、' + res.delays.length + '/10拍）。この値で補正します';
+  if(rec) runAnalysis();
+};
+
+/* ===== 結果表示 ===== */
+let rec = null, an = null;
+const view = {start:0, dur:10};
+const cv = $('cv'), g2 = cv.getContext('2d');
+
+function showResult(){
+  $('res').classList.remove('hidden');
+  view.start = 0; view.dur = Math.min(rec.dur, 10);
+  playPos = 0;
+  runAnalysis();
+  $('res').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function runAnalysis(){
+  if(!rec) return;
+  an = analyze(rec, {offset: (Number($('c_off').value)||0)/1000, sub: Number($('a_sub').value), sens: Number($('a_sens').value)});
+  renderStats();
+  draw();
+  saveHistory();
+}
+/* メニューに表示する履歴（録音ごとに最新の解析結果で上書き） */
+function saveHistory(){
+  if(!rec || !rec.metro || !an || !an.stats || an.stats.n < 3) return;
+  try{
+    const k = 'recChecker.v1', o = JSON.parse(localStorage.getItem(k)) || {};
+    const h = o.hist || [], s = an.stats, t = rec.date.getTime();
+    const e = {date:t, bpm:rec.metro.bpm, mean:Math.round(s.mean), sd:Math.round(s.sd), mut: isNaN(s.mutMean) ? null : Math.round(s.mutMean)};
+    if(h.length && h[h.length-1].date === t) h[h.length-1] = e; else h.push(e);
+    o.hist = h.slice(-200);
+    localStorage.setItem(k, JSON.stringify(o));
+  }catch(e){}
+}
+$('a_sub').onchange = () => { saveSettings(); runAnalysis(); };
+$('a_sens').onchange = () => { saveSettings(); runAnalysis(); };
+
+function renderStats(){
+  const el = $('stats');
+  if(!rec.metro){
+    el.innerHTML = '<div class="verdict">メトロノームなしで録音したので、ズレの判定はしていません。波形と音の出だし（▼）だけ表示しています。</div>';
+    return;
+  }
+  const s = an.stats;
+  if(!s || s.n < 3){
+    el.innerHTML = '<div class="verdict">音の出だしをほとんど検出できませんでした（' + an.onsets.length + '個）。検出感度を上げるか、マイクに近づいて録音してください。</div>';
+    return;
+  }
+  const hasGap = rec.metro.offBars > 0 && s.mutN > 0;
+  let html = '<div class="stats">';
+  html += tile('平均のズレ', fmtMs(s.mean)+'ms', '＋遅れ / −走り');
+  html += tile('ばらつき', isNaN(s.sd)?'—':'±'+Math.round(s.sd)+'ms', '小さいほど安定');
+  if(hasGap){
+    html += tile('クリックあり', fmtMs(s.audMean)+'ms', s.audN+'音 ±'+(isNaN(s.audSd)?'—':Math.round(s.audSd)));
+    html += tile('クリックなし', fmtMs(s.mutMean)+'ms', s.mutN+'音 ±'+(isNaN(s.mutSd)?'—':Math.round(s.mutSd)));
+  }
+  html += tile('だんだん…', isNaN(s.slope)?'—':fmtMs(s.slope)+'ms', '10秒あたりの変化');
+  html += tile('判定した音', s.n+'音', '検出 '+s.onsetsTotal+'音');
+  html += '</div>';
+  html += '<div class="verdict">' + verdict(s, hasGap) + '</div>';
+  if(hasGap && s.gaps.length){
+    html += '<table class="gaps"><tr><th>消えた区間</th><th>平均</th><th>最後の音</th><th>戻った1拍目</th></tr>';
+    s.gaps.forEach((gp,i) => {
+      html += '<tr><td>' + (i+1) + '（' + gp.firstBar + '〜' + gp.lastBar + '小節）</td><td>' + fmtMs(mean(gp.devs)) + '</td><td>' + fmtMs(gp.last) + '</td><td>' + fmtMs(gp.back) + '</td></tr>';
+    });
+    html += '</table><div class="legend">小節番号はカウントインを0として数えています。単位はms。</div>';
+  }
+  el.innerHTML = html;
+}
+function tile(k,v,sub){ return '<div class="tile"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+sub+'</div></div>'; }
+function verdict(s, hasGap){
+  const lines = [];
+  const m = s.mean;
+  if(m <= -15) lines.push('全体に<b>走り気味</b>です（平均 '+fmtMs(m)+'ms）。');
+  else if(m >= 15) lines.push('全体に<b>遅れ気味</b>です（平均 '+fmtMs(m)+'ms）。');
+  else lines.push('平均ではクリックに<b>よく合っています</b>（'+fmtMs(m)+'ms）。');
+  if(!isNaN(s.sd)){
+    if(s.sd <= 20) lines.push('ばらつきも小さく安定しています。');
+    else if(s.sd <= 35) lines.push('ばらつきはやや大きめです。テンポを5ほど落とすと安定しやすくなります。');
+    else lines.push('ばらつきが大きいです。ミュート刻みに戻り、声で数えながら試してください。');
+  }
+  if(hasGap && !isNaN(s.mutMean) && !isNaN(s.audMean)){
+    const diff = s.mutMean - s.audMean;
+    if(diff <= -15) lines.push('クリックが消えると<b>'+Math.round(-diff)+'ms走って</b>います。無音の間も声で数え続けるのが効きます。');
+    else if(diff >= 15) lines.push('クリックが消えると<b>'+Math.round(diff)+'ms遅れて</b>います。');
+    else lines.push('クリックが消えても、ほぼ同じ精度を保てています。');
+  }
+  if(!isNaN(s.slope)){
+    if(s.slope <= -4) lines.push('時間がたつにつれて<b>だんだん走って</b>います。');
+    else if(s.slope >= 4) lines.push('時間がたつにつれて<b>だんだん遅れて</b>います。');
+  }
+  if(Math.abs(Number($('c_off').value)||0) < 1) lines.push('<span style="color:#9aa3ad">※遅延補正が0msです。「自動で測る」を一度行うと結果が正確になります。</span>');
+  return lines.join('<br>');
+}
+
+/* ===== 波形の描画 ===== */
+function clampView(){
+  view.dur = Math.min(view.dur, rec.dur);
+  view.start = Math.max(0, Math.min(view.start, rec.dur - view.dur));
+  const p = $('pos'); p.max = Math.max(0, rec.dur - view.dur).toFixed(2); p.value = view.start;
+}
+function draw(){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  const W = Math.max(1, Math.round(cv.clientWidth*dpr)), H = Math.round(210*dpr);
+  if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  g2.clearRect(0,0,W,H);
+  if(!rec) return;
+  clampView();
+  const x = t => (t - view.start)/view.dur*W;
+  const off = (Number($('c_off').value)||0)/1000;
+  const top = 22*dpr, bot = H - 6*dpr, mid = (top+bot)/2, amp = (bot-top)/2;
+
+  // 小節の背景
+  if(rec.metro && rec.beats.length){
+    const spb = 60/rec.metro.bpm, barLen = spb*rec.metro.meter;
+    rec.beats.forEach(b => {
+      if(b.beat !== 0) return;
+      const t0 = b.rt + off, x0 = x(t0), x1 = x(t0+barLen);
+      if(x1 < 0 || x0 > W) return;
+      if(b.count){ g2.fillStyle = '#1a2a3a'; g2.fillRect(x0, top, x1-x0, bot-top); }
+      else if(!b.audibleBar){ g2.fillStyle = '#2a3038'; g2.fillRect(x0, top, x1-x0, bot-top); }
+    });
+  }
+  // 波形
+  const d = rec.data, sr = rec.sr, scale = rec.peak > 0.001 ? 0.95/rec.peak : 1;
+  g2.fillStyle = '#7f8a96';
+  const s0 = Math.floor(view.start*sr), spp = view.dur*sr/W;
+  for(let px=0; px<W; px++){
+    const a = Math.floor(s0 + px*spp), b = Math.min(d.length, Math.floor(s0 + (px+1)*spp));
+    if(a >= d.length) break;
+    let mn = 0, mx = 0;
+    const stride = Math.max(1, Math.floor((b-a)/400));
+    for(let i=a; i<b; i+=stride){ const v=d[i]; if(v<mn) mn=v; if(v>mx) mx=v; }
+    const y1 = mid - mx*scale*amp, y2 = mid - mn*scale*amp;
+    g2.fillRect(px, y1, 1, Math.max(1, y2-y1));
+  }
+  // 拍の線
+  if(rec.metro){
+    rec.beats.forEach(b => {
+      const xx = x(b.rt + off); if(xx < -2 || xx > W+2) return;
+      if(b.audible){ g2.strokeStyle = '#4fc3f7'; g2.setLineDash([]); g2.lineWidth = (b.beat===0?2:1.2)*dpr; }
+      else { g2.strokeStyle = '#56606b'; g2.setLineDash([4*dpr, 4*dpr]); g2.lineWidth = (b.beat===0?1.6:1)*dpr; }
+      g2.beginPath(); g2.moveTo(xx, top); g2.lineTo(xx, bot); g2.stroke();
+    });
+    g2.setLineDash([]);
+  }
+  // 音の出だし
+  if(an){
+    const list = an.onsets;
+    const showText = list.length && (W/ (view.dur||1)) * 0.15 > 30*dpr;
+    g2.font = (11*dpr)+'px -apple-system,sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'top';
+    list.forEach(o => {
+      const xx = x(o.t); if(xx < -10 || xx > W+10) return;
+      let c = '#6b7684';
+      if(o.dev !== undefined){ const a = Math.abs(o.dev); c = a<=20 ? '#66bb6a' : a<=40 ? '#ffb74d' : '#ef5350'; }
+      g2.fillStyle = c;
+      g2.beginPath(); g2.moveTo(xx-5*dpr, 2*dpr); g2.lineTo(xx+5*dpr, 2*dpr); g2.lineTo(xx, 11*dpr); g2.closePath(); g2.fill();
+      if(showText && o.dev !== undefined){ g2.fillText(fmtMs(o.dev), xx, 11*dpr); }
+    });
+  }
+  // 再生位置
+  const ph = x(currentPlayPos());
+  if(ph >= 0 && ph <= W){ g2.strokeStyle = '#e5484d'; g2.lineWidth = 2*dpr; g2.beginPath(); g2.moveTo(ph,0); g2.lineTo(ph,H); g2.stroke(); }
+  // 時刻目盛り
+  g2.fillStyle = '#9aa3ad'; g2.font = (10*dpr)+'px -apple-system,sans-serif'; g2.textAlign='left'; g2.textBaseline='bottom';
+  g2.fillText(view.start.toFixed(1)+'s', 4*dpr, H-2*dpr);
+  g2.textAlign='right'; g2.fillText((view.start+view.dur).toFixed(1)+'s', W-4*dpr, H-2*dpr);
+}
+window.addEventListener('resize', () => draw());
+
+document.querySelectorAll('[data-z]').forEach(b => b.onclick = () => {
+  if(!rec) return;
+  const z = b.dataset.z, center = view.start + view.dur/2;
+  view.dur = z === 'all' ? rec.dur : Math.min(rec.dur, Number(z));
+  view.start = z === 'all' ? 0 : center - view.dur/2;
+  draw();
+});
+$('pos').oninput = () => { view.start = Number($('pos').value); draw(); };
+
+// ドラッグでスクロール、タップで再生位置
+(function(){
+  let sx = null, sStart = 0, moved = false;
+  const wrap = $('cvwrap');
+  wrap.addEventListener('pointerdown', e => { if(!rec) return; sx = e.clientX; sStart = view.start; moved = false; wrap.setPointerCapture(e.pointerId); });
+  wrap.addEventListener('pointermove', e => {
+    if(sx === null) return;
+    const dx = e.clientX - sx;
+    if(Math.abs(dx) > 6) moved = true;
+    if(moved){ view.start = sStart - dx/cv.clientWidth*view.dur; draw(); }
+  });
+  const end = e => {
+    if(sx === null) return;
+    if(!moved){
+      const r = cv.getBoundingClientRect();
+      const t = view.start + (e.clientX - r.left)/r.width*view.dur;
+      seek(Math.max(0, Math.min(rec.dur, t)));
+    }
+    sx = null;
+  };
+  wrap.addEventListener('pointerup', end);
+  wrap.addEventListener('pointercancel', () => { sx = null; });
+})();
+
+/* ===== 再生 ===== */
+let player = null, playPos = 0, playStartCtx = 0, overlayOscs = [];
+function currentPlayPos(){ return player ? ac.currentTime - playStartCtx : playPos; }
+function getBuffer(){
+  if(rec.buffer) return rec.buffer;
+  const buf = ac.createBuffer(1, rec.data.length, rec.sr);
+  if(buf.copyToChannel) buf.copyToChannel(rec.data, 0); else buf.getChannelData(0).set(rec.data);
+  rec.buffer = buf; return buf;
+}
+function play(){
+  ensureCtx(); stopPlay();
+  setSession('playback');
+  if(playPos >= rec.dur - 0.05) playPos = 0;
+  const src = ac.createBufferSource(); src.buffer = getBuffer();
+  const g = ac.createGain(); g.gain.value = rec.peak > 0.001 ? Math.min(6, 0.9/rec.peak) : 1;
+  src.connect(g); g.connect(master);
+  const startCtx = ac.currentTime + 0.05;
+  src.start(startCtx, playPos);
+  playStartCtx = startCtx - playPos;
+  if($('p_over').checked && rec.metro){
+    const off = (Number($('c_off').value)||0)/1000, vol = Number($('m_vol').value)*0.6;
+    rec.beats.forEach(b => {
+      const t = b.rt + off;
+      if(t >= playPos) overlayOscs.push(clickAt(playStartCtx + t, b.beat===0, vol).o);
+    });
+  }
+  src.onended = () => { if(player === src){ player = null; playPos = 0; overlayOscs = []; setPlayBtn(); draw(); } };
+  player = src; setPlayBtn();
+  requestAnimationFrame(playLoop);
+}
+function stopPlay(){
+  if(player){
+    playPos = Math.max(0, ac.currentTime - playStartCtx);
+    const p = player; player = null; p.onended = null; try{ p.stop(); }catch(e){}
+  }
+  overlayOscs.forEach(o => { try{ o.stop(); }catch(e){} }); overlayOscs = [];
+  setPlayBtn();
+}
+function seek(t){ const was = !!player; stopPlay(); playPos = t; if(was) play(); else draw(); }
+function setPlayBtn(){ $('p_play').textContent = player ? '❚❚ 一時停止' : '▶ 再生'; }
+function playLoop(){
+  if(!player) return;
+  const t = currentPlayPos();
+  if(t > view.start + view.dur*0.9 || t < view.start){ view.start = t - view.dur*0.1; }
+  draw();
+  requestAnimationFrame(playLoop);
+}
+$('p_play').onclick = () => { if(!rec) return; if(player) { stopPlay(); draw(); } else play(); };
+$('p_top').onclick = () => { if(!rec) return; view.start = 0; seek(0); };
+$('p_over').onchange = () => { saveSettings(); if(player){ const t=currentPlayPos(); stopPlay(); playPos=t; play(); } };
+
+/* ===== 保存 ===== */
+function wavFile(){
+  const d = rec.date, pad = n => String(n).padStart(2,'0');
+  const name = 'rec_' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.wav';
+  const blob = new Blob([encodeWav(rec.data, rec.sr)], {type:'audio/wav'});
+  return {name, blob};
+}
+$('s_save').onclick = () => {
+  if(!rec) return;
+  const {name, blob} = wavFile();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+};
+try{
+  if(navigator.canShare && navigator.canShare({files:[new File([new Uint8Array(1)], 't.wav', {type:'audio/wav'})]})) $('s_share').classList.remove('hidden');
+}catch(e){}
+$('s_share').onclick = async () => {
+  if(!rec) return;
+  const {name, blob} = wavFile();
+  try{ await navigator.share({files:[new File([blob], name, {type:'audio/wav'})], title:name}); }catch(e){}
+};
+
+// 画面が裏に回ったら録音を止める（iOSでは裏で録音が止まるため）
+document.addEventListener('visibilitychange', () => { if(document.hidden && recState) stopRecording(); });
+</script>
+</body>
+</html>
