@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#111418">
+<title>練習ガイド（歌）</title>
+<style>
+:root{--bg:#111418;--card:#1b2026;--card2:#252c34;--fg:#e8eaed;--sub:#9aa3ad;--line:#2e353d;--acc:#4fc3f7;--voc:#4fc3f7;--bad:#ef5350}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0 auto;max-width:560px;background:var(--bg);color:var(--fg);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.5;
+  padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 28px)}
+a{color:var(--acc);text-decoration:none}
+h1{font-size:22px;margin:6px 0 2px}.sub{color:var(--sub);font-size:13px}
+button{font:inherit;font-size:15px;border:none;border-radius:10px;padding:10px 14px;background:var(--card2);color:var(--acc);font-weight:600}
+button.main{background:var(--voc);color:#0d1b24;width:100%;font-size:18px;padding:15px;margin-top:12px}
+button.sm{padding:6px 10px;font-size:13px}
+input,select{font:inherit;font-size:16px;background:var(--card2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--voc)}
+.tabs{display:flex;gap:6px;margin:14px 0 8px}.tabs button{flex:1;padding:10px 2px;font-size:13px;white-space:nowrap}.tabs button.on{background:var(--voc);color:#0d1b24}
+.step{background:var(--card);border-radius:12px;padding:12px;margin:8px 0}
+.step .hd{display:flex;align-items:center;gap:8px}.step .hd b{flex:1;font-size:15px}
+.step .meta{color:var(--sub);font-size:13px;margin-top:2px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.form label{font-size:12px;color:var(--sub);display:block}.form .w{grid-column:1/3}
+.form .ck{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--fg)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.vol{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:var(--sub)}.vol input{flex:1;accent-color:var(--voc)}
+.hist{font-size:13px;color:var(--sub);margin-top:16px;line-height:1.7}
+.help{font-size:13px;color:var(--sub);margin-top:14px;line-height:1.7}
+/* 練習中の画面 */
+#run{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;text-align:center;
+  padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+#run.show{display:flex}
+#rStep{color:var(--sub);font-size:14px}#rName{font-size:22px;font-weight:700;margin-top:2px}
+#rTime{font-size:60px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:8px}
+#rPhase{font-size:22px;font-weight:700;min-height:1.5em;margin-top:6px}
+#rPhase.listen{color:var(--sub)}#rPhase.sing{color:#66bb6a}
+#rNote{font-size:56px;font-weight:800;color:var(--voc);line-height:1.15;min-height:1.2em;margin-top:6px}
+#rKey{color:var(--sub);font-size:16px;min-height:1.4em}
+#syl{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:14px;max-width:520px}
+#syl span{min-width:40px;padding:8px 6px;border-radius:8px;background:var(--card2);font-size:18px;font-weight:700;color:var(--sub)}
+#syl span.on{background:var(--voc);color:#0d1b24}
+#rTip{font-size:15px;color:var(--fg);background:var(--card);border-radius:10px;padding:10px 12px;margin-top:14px;max-width:520px}
+#rFoot{margin-top:auto;display:flex;gap:8px;width:100%;max-width:520px}#rFoot button{flex:1}
+#rDone{display:none;width:100%;max-width:520px;margin-top:20px}
+</style>
+</head>
+<body>
+<p><a href="index.html">‹ メニュー</a></p>
+<h1>練習ガイド（歌）</h1>
+<p class="sub">メニューの順にお手本の音と時間を進めます。判定はしません。時間・音・高さ・発声は「編集」で変えられます。</p>
+<div class="tabs" id="tabs"></div>
+<div class="sub" id="total"></div>
+<div id="list"></div>
+<div class="row"><button class="sm" id="add">＋ 練習を追加</button><button class="sm" id="reset">このメニューを初期値に戻す</button></div>
+<div class="vol">お手本の音量<input type="range" id="vol" min="0" max="1" step="0.01"></div>
+<button class="main" id="start">▶ このメニューを始める</button>
+<div class="hist" id="hist"></div>
+<details class="help"><summary>音の種類について</summary>
+<b>ドローン</b>：基準音を鳴らし続けます。<br>
+<b>音階</b>：「音の並び」をお手本で鳴らし、1回ごとに半音ずつ上げます。「上限」まで行ったら下がり、「基準音」まで戻ったらまた上がります。<br>
+<b>音階（聞いて歌う）</b>：お手本を鳴らしたあと、同じ長さの無音で自分が歌います。<br>
+<b>サイレン</b>：基準音〜上限をなめらかに上下するお手本です。<br>
+<b>なし</b>：時間だけ数えます。<br>
+音の並びは度数で書きます（1=基準音、3=ミ、5=ソ、8=1オクターブ上。#や♭は「4#」「7b」）。
+</details>
+
+<div id="run">
+  <div id="rStep"></div><div id="rName"></div>
+  <div id="rTime">0:00</div>
+  <div id="rPhase"></div>
+  <div id="rNote"></div><div id="rKey"></div>
+  <div id="syl"></div>
+  <div id="rTip"></div>
+  <div id="rDone"><h2>おつかれさまでした</h2><p class="sub">喉に痛みやかすれがないか確かめてください。</p><button class="main" id="rClose">閉じる</button></div>
+  <div id="rFoot"><button id="rPause">一時停止</button><button id="rSkip">次へ ›</button><button id="rStop">終了</button></div>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('voiceGuide.'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem('voiceGuide.'+k,JSON.stringify(v))}catch(e){}}};
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ===== 音名 ===== */
+const EN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'], JA=['ド','ド#','レ','レ#','ミ','ファ','ファ#','ソ','ソ#','ラ','ラ#','シ'];
+function midiOf(s){const m=String(s||'').trim().toUpperCase().replace('♯','#').match(/^([A-G])([#B]?)(-?\d)$/);
+  if(!m) return null; let n=EN.indexOf(m[1])+(m[2]==='#'?1:m[2]==='B'?-1:0); return 12*(Number(m[3])+1)+n;}
+const nameOf=m=>JA[((m%12)+12)%12]+'（'+EN[((m%12)+12)%12]+(Math.floor(m/12)-1)+'）';
+const hz=m=>440*Math.pow(2,(m-69)/12);
+// 度数（長音階）→ 半音
+const DEG=[0,2,4,5,7,9,11];
+function degOf(t){const m=String(t).match(/^(\d+)([#b]?)$/);if(!m)return null;const d=Number(m[1])-1;if(d<0)return null;
+  return DEG[d%7]+12*Math.floor(d/7)+(m[2]==='#'?1:m[2]==='b'?-1:0);}
+
+/* ===== メニュー（初期値） ===== */
+const S=(name,min,sound,o={})=>Object.assign({name,min,sound,note:'C3',top:'C4',pattern:'1 2 3 4 5 4 3 2 1',bpm:120,syll:'',tip:''},o);
+const DEFAULTS={
+ w:[S('リップロール',1,'drone',{note:'G3',syll:'ブルル',tip:'楽な高さで。唇が止まるなら両頬を指で軽く持ち上げる'}),
+    S('リップロールでサイレン',1,'siren',{note:'C3',top:'C4',bpm:6,syll:'ブルル',tip:'お手本に合わせて上下。裏返ってもいいので途切れさせない'}),
+    S('ストロー発声',1,'siren',{note:'C3',top:'D4',bpm:6,syll:'ウー',tip:'細いストローをくわえて。喉への負担がいちばん少ない'}),
+    S('「ng」サイレン',1,'siren',{note:'C3',top:'E4',bpm:6,syll:'ng',tip:'舌の奥を上につけたまま。鼻の響きはここで自然に出る'}),
+    S('「ng」から母音へ',1,'drone',{note:'A3',syll:'ん〜あ',tip:'響きを保ったまま口を開く。締まったら声を小さく'})],
+ s1:[S('ドローンでロングトーン',5,'scale',{note:'C3',top:'C3',pattern:'1 2 3 4 5',bpm:15,syll:'あ',tip:'1音4秒。最後まで音が下がらないよう、少し上を狙う'}),
+    S('聞いてから歌う',5,'echo',{note:'C3',top:'A3',pattern:'1 5 3',bpm:60,syll:'あ',tip:'聞いたら頭の中で鳴らしてから出す。しゃくらずに一発で当てる'})],
+ s2:[S('ガイドを消していく',5,'echo',{note:'C3',top:'F3',pattern:'1 2 3 5 3 2 1',bpm:100,syll:'ら',tip:'聞いた通りに。上がる音は思ったより少し高く'}),
+    S('軽い声で高音（ネイ）',5,'scale',{note:'A2',top:'E4',pattern:'1 2 3 4 5 4 3 2 1',bpm:150,syll:'ネイ',tip:'高くなるほど声を小さく。喉仏が急に上がらないか確認'})],
+ mx:[S('A. 鼻歌から口を開く',2,'drone',{note:'A3',syll:'んー→ねー→なー',tip:'響きを保ったまま少しずつ開く。こもったら「ねー」を長めに'}),
+    S('B. 「ゲッ」で芯を足す',1.5,'scale',{note:'C3',top:'A3',pattern:'1 1 1 1 1',bpm:140,syll:'ゲッ',tip:'軽く弾く程度。咳払いのような強さは不要'}),
+    S('B. 意地悪な「ネイ」',1.5,'scale',{note:'C3',top:'C4',pattern:'1 3 5 3 1',bpm:130,syll:'ネイ',tip:'「ねぇ〜」とからかうように明るく。鼻をつまんで声が変わらないか確認'}),
+    S('C. 切り替わりをまたぐ',4,'scale',{note:'A2',top:'G4',pattern:'1 2 3 4 5 4 3 2 1',bpm:150,syll:'ネイ',tip:'声は小さいまま。裏返ったら一つ下に戻って3回'}),
+    S('D. 声の量を足す',3,'drone',{note:'E4',syll:'ネー 小→中→小',tip:'8秒で小→中→小。締まる手前で止める。基準音は自分の切り替わり付近に変える'}),
+    S('E. 歌に移す',3,'none',{syll:'ネイ→ナ→母音→歌詞',tip:'苦しいフレーズを1つ選び、「ネイ」から歌詞へ順に'})]
+};
+const TABS=[['w','ウォームアップ'],['s1','ステージ1'],['s2','ステージ2'],['mx','ミックス']];
+const SOUNDS={drone:'ドローン',scale:'音階（一緒に歌う）',echo:'音階（聞いて歌う）',siren:'サイレン',none:'なし'};
+let menus=store.get('menus',null)||clone(DEFAULTS);
+let cur=store.get('tab','w'), editing=-1;
+if(!menus[cur]) cur='w';
+const save=()=>store.set('menus',menus);
+
+/* 編集フォームの項目（ここに足せば画面にも出る） */
+const FIELDS=[['name','名前','text','w'],['min','時間（分）','num'],['sound','音','sel'],
+  ['note','基準音（例 C3）','text'],['top','上限（例 G4）','text'],['pattern','音の並び（度数）','text','w'],
+  ['bpm','速さ（BPM）／サイレンは1往復の秒数','num','w'],['syll','発声（画面に表示）','text','w'],['tip','ポイント','text','w']];
+function meta(s){
+  const base={drone:`${s.note}`,scale:`${s.note}〜${s.top}・${s.pattern}・♩=${s.bpm}`,echo:`${s.note}〜${s.top}・${s.pattern}・♩=${s.bpm}`,siren:`${s.note}〜${s.top}・${s.bpm}秒`,none:''}[s.sound];
+  return `${s.min}分・${SOUNDS[s.sound]||''}${base?'・'+base:''}${s.syll?'・「'+s.syll+'」':''}`;
+}
+function render(){
+  $('tabs').innerHTML=TABS.map(([k,l])=>`<button class="${k===cur?'on':''}" data-t="${k}">${l}</button>`).join('');
+  const st=menus[cur];
+  $('total').textContent=`合計 ${Math.round(st.reduce((a,s)=>a+Number(s.min||0),0)*10)/10}分・${st.length}個`;
+  $('list').innerHTML=st.map((s,i)=>`<div class="step"><div class="hd"><b>${i+1}. ${esc(s.name)}</b>
+    <button class="sm" data-up="${i}">↑</button><button class="sm" data-ed="${i}">${editing===i?'閉じる':'編集'}</button></div>
+    <div class="meta">${esc(meta(s))}</div>
+    ${editing===i?`<div class="form">${FIELDS.map(([k,l,t,w])=>t==='sel'
+      ?`<div class="${w||''}"><label>${l}</label><select data-f="${k}">${Object.entries(SOUNDS).map(([v,n])=>`<option value="${v}" ${s[k]===v?'selected':''}>${n}</option>`).join('')}</select></div>`
+      :`<div class="${w||''}"><label>${l}</label><input data-f="${k}" ${t==='num'?'type="number" inputmode="decimal" step="any"':''} value="${esc(s[k])}"></div>`).join('')}
+      <div class="w"><button class="sm" data-del="${i}" style="color:var(--bad)">この練習を削除</button></div></div>`:''}</div>`).join('');
+  const h=store.get('hist',[]).slice(-5).reverse();
+  $('hist').innerHTML=h.length?'<b>最近の練習</b><br>'+h.map(x=>`${new Date(x.date).toLocaleDateString()}　${esc(x.label)}（${x.done}/${x.total}個）`).join('<br>'):'';
+}
+document.addEventListener('click',e=>{
+  const d=e.target.dataset; if(!d) return;
+  if(d.t){cur=d.t;editing=-1;store.set('tab',cur);render()}
+  else if(d.ed!==undefined){editing=editing==d.ed?-1:Number(d.ed);render()}
+  else if(d.up!==undefined){const i=Number(d.up),st=menus[cur];if(i>0){[st[i-1],st[i]]=[st[i],st[i-1]];editing=-1;save();render()}}
+  else if(d.del!==undefined){if(confirm('この練習を削除しますか？')){menus[cur].splice(Number(d.del),1);editing=-1;save();render()}}
+});
+$('list').addEventListener('change',e=>{
+  const k=e.target.dataset.f; if(!k||editing<0) return;
+  const s=menus[cur][editing], f=FIELDS.find(x=>x[0]===k);
+  let v=f[2]==='num'?Math.max(0,Number(e.target.value)||0):e.target.value;
+  if((k==='note'||k==='top')&&midiOf(v)===null){alert('音名は「C3」「F#4」「Bb3」のように書いてください');render();return}
+  if(k==='pattern'&&String(v).trim().split(/\s+/).some(t=>degOf(t)===null)){alert('音の並びは「1 2 3 4 5」のように数字を空白で区切ってください');render();return}
+  s[k]=v;save();render();
+});
+$('add').onclick=()=>{menus[cur].push(S('新しい練習',2,'drone'));editing=menus[cur].length-1;save();render()};
+$('reset').onclick=()=>{if(confirm('このメニューを初期値に戻しますか？')){menus[cur]=clone(DEFAULTS[cur]);editing=-1;save();render()}};
+$('vol').value=store.get('vol',0.5);
+$('vol').oninput=()=>{store.set('vol',Number($('vol').value));if(master)master.gain.value=Number($('vol').value)};
+render();
+
+/* ===== 音 ===== */
+let ac=null, master=null;
+function ensureCtx(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.connect(ac.destination)}
+  master.gain.value=Number($('vol').value);if(ac.state==='suspended')ac.resume()}
+// 音階の1音（ピアノ風に減衰）
+function pluck(t,m,len){const g=ac.createGain(),f=hz(m);g.connect(master);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.5,t+0.01);g.gain.exponentialRampToValueAtTime(0.18,t+Math.min(0.3,len*0.5));
+  g.gain.setValueAtTime(0.18,t+Math.max(0.02,len-0.06));g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+  [[1,'triangle',1],[2,'sine',0.35],[3,'sine',0.12]].forEach(([k,ty,l])=>{const o=ac.createOscillator(),og=ac.createGain();o.type=ty;o.frequency.value=f*k;og.gain.value=l;o.connect(og);og.connect(g);o.start(t);o.stop(t+len+0.02)});}
+// 鳴らしっぱなしの音（ドローン・サイレン）
+function sustain(m){const g=ac.createGain(),t=ac.currentTime;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.35,t+0.3);g.connect(master);
+  const os=[[1,'sine',1],[1,'triangle',0.35],[2,'sine',0.35],[3,'sine',0.12]].map(([k,ty,l])=>{const o=ac.createOscillator(),og=ac.createGain();o.type=ty;o.frequency.value=hz(m)*k;og.gain.value=l;o.connect(og);og.connect(g);o.start(t);return {o,k}});
+  return {g,os,stop(){const t=ac.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+0.15);os.forEach(x=>x.o.stop(t+0.2))}};}
+const chime=t=>{[[880,0],[1320,0.18]].forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(0.0001,t+d);
+  g.gain.exponentialRampToValueAtTime(0.35,t+d+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d+0.45);o.connect(g);g.connect(ac.destination);o.start(t+d);o.stop(t+d+0.5)})};
+
+/* ===== 練習の進行 ===== */
+let run=null, wake=null;
+const fmt=x=>{x=Math.max(0,Math.ceil(x));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
+
+$('start').onclick=async()=>{
+  if(!menus[cur].length) return;
+  ensureCtx();
+  try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}
+  run={steps:clone(menus[cur]),i:-1,label:TABS.find(t=>t[0]===cur)[1],done:0};
+  $('run').classList.add('show');$('rDone').style.display='none';$('rFoot').style.display='flex';
+  next();
+};
+function next(){
+  if(run.cur)run.done++;
+  stopStep();
+  run.i++;
+  if(run.i>=run.steps.length) return finish();
+  const s=run.steps[run.i];
+  const base=midiOf(s.note)??48, top=Math.max(base,midiOf(s.top)??base);
+  const offs=String(s.pattern).trim().split(/\s+/).map(degOf).filter(x=>x!==null);
+  $('rStep').textContent=`${run.i+1} / ${run.steps.length}`;$('rName').textContent=s.name;
+  $('rTip').textContent=s.tip||'';$('rTip').style.display=s.tip?'block':'none';
+  $('rPhase').textContent=s.syll?'「'+s.syll+'」':'';$('rPhase').className='';
+  $('rNote').textContent='';$('rKey').textContent='';$('syl').innerHTML='';
+  const t0=ac.currentTime+0.3;
+  const c=run.cur={s,base,top,offs,t0,end:t0+Number(s.min)*60,vis:[],timer:null,snd:null};
+  if(s.sound==='drone'){c.snd=sustain(base);$('rNote').textContent=nameOf(base)}
+  if(s.sound==='siren'){
+    c.snd=sustain(base);const per=Math.max(2,Number(s.bpm)||6),r=hz(top)/hz(base);
+    // 指数的に上下を繰り返す（1往復 per 秒）
+    c.snd.os.forEach(x=>{const fq=x.o.frequency;let t=ac.currentTime;fq.setValueAtTime(hz(base)*x.k,t);
+      for(let n=0;t<c.end+per;n++){fq.exponentialRampToValueAtTime(hz(top)*x.k,t+per/2);fq.exponentialRampToValueAtTime(hz(base)*x.k,t+per);t+=per}});
+    c.per=per;$('rKey').textContent=`${nameOf(base)} 〜 ${nameOf(top)}`;
+  }
+  if(s.sound==='scale'||s.sound==='echo'){
+    $('syl').innerHTML=offs.map(()=>`<span>${esc(s.syll||'あ')}</span>`).join('');
+    c.spb=60/Math.max(10,Number(s.bpm)||100);c.root=base;c.dir=1;c.next=t0;
+  }
+  c.timer=setInterval(()=>tick(c),25);tick(c);requestAnimationFrame(()=>draw(c));
+}
+// 1回分（音の並び→休み）を予約し、基準音を半音ずつ動かす
+function tick(c){
+  if(!run||run.cur!==c) return;
+  if(c.spb){
+    const span=Math.max(...c.offs,0);
+    while(c.next<ac.currentTime+0.3&&c.next<c.end){
+      const t=c.next,n=c.offs.length,echo=c.s.sound==='echo';
+      c.offs.forEach((o,i)=>{const tt=t+i*c.spb;pluck(tt,c.root+o,c.spb*0.95);c.vis.push({t:tt,i,m:c.root+o,root:c.root,ph:echo?'listen':'sing'})});
+      let len=n;
+      if(echo){c.vis.push({t:t+n*c.spb+c.spb*0.5,i:-1,m:null,root:c.root,ph:'sing'});len=2*n+1}
+      c.vis.push({t:t+len*c.spb,i:-1,m:null,root:c.root,ph:'rest'});
+      c.next=t+(len+2)*c.spb;
+      // 次の基準音（上限を超えたら下がり、基準音を下回ったら上がる）
+      let nr=c.root+c.dir;
+      if(nr+span>c.top||nr<c.base){c.dir=-c.dir;nr=c.root+c.dir}
+      if(nr+span>c.top||nr<c.base) nr=c.root;
+      c.root=nr;
+    }
+  }
+  if(ac.currentTime>=c.end){clearInterval(c.timer);c.timer=null;if(c.snd){c.snd.stop();c.snd=null}chime(ac.currentTime+0.05);setTimeout(()=>{if(run&&run.cur===c)next()},1500)}
+}
+function draw(c){
+  if(!run||run.cur!==c) return;
+  const now=ac.currentTime;
+  $('rTime').textContent=fmt(c.end-now);
+  if(c.spb){
+    let v=null;while(c.vis.length&&c.vis[0].t<=now)v=c.vis.shift();
+    if(v){
+      [...$('syl').children].forEach((e,i)=>e.classList.toggle('on',i===v.i));
+      $('rKey').textContent='基準音 '+nameOf(v.root);
+      if(v.m!==null)$('rNote').textContent=nameOf(v.m);
+      const ph=$('rPhase');
+      if(c.s.sound==='echo'){ph.textContent=v.ph==='listen'?'聞く':v.ph==='sing'?'歌う「'+(c.s.syll||'あ')+'」':'';ph.className=v.ph==='listen'?'listen':v.ph==='sing'?'sing':''}
+      else ph.textContent=v.ph==='rest'?'息を吸う':'「'+(c.s.syll||'あ')+'」';
+      if(v.ph==='rest'||v.ph==='sing'&&v.i<0)$('rNote').textContent=v.ph==='sing'?'♪':'';
+    }
+  }
+  if(c.per){const x=((now-c.t0)%c.per)/c.per;$('rNote').textContent=x<0.5?'↑':'↓'}
+  if(c.timer||now<c.end)requestAnimationFrame(()=>draw(c));
+}
+function stopStep(){if(run&&run.cur){const c=run.cur;if(c.timer)clearInterval(c.timer);if(c.snd)c.snd.stop();run.cur=null}}
+$('rSkip').onclick=()=>{if(ac.state==='suspended')ac.resume();$('rPause').textContent='一時停止';next()};
+$('rPause').onclick=()=>{if(ac.state==='running'){ac.suspend();$('rPause').textContent='再開'}else{ac.resume();$('rPause').textContent='一時停止'}};
+$('rStop').onclick=()=>{if(confirm('練習を終了しますか？'))close(true)};
+function finish(){
+  stopStep();save_hist();
+  ['rStep','rName','rTime','rPhase','rNote','rKey'].forEach(id=>$(id).textContent='');$('syl').innerHTML='';
+  $('rTip').style.display='none';$('rFoot').style.display='none';$('rDone').style.display='block';chime(ac.currentTime+0.05);
+}
+function save_hist(){if(!run||run.saved)return;run.saved=true;if(!run.done)return;const h=store.get('hist',[]);h.push({date:Date.now(),label:run.label,done:run.done,total:run.steps.length});store.set('hist',h.slice(-200))}
+$('rClose').onclick=()=>close(false);
+function close(save){if(save)save_hist();stopStep();run=null;if(ac&&ac.state==='suspended')ac.resume();$('rPause').textContent='一時停止';
+  $('run').classList.remove('show');try{if(wake)wake.release()}catch(e){}wake=null;render()}
+</script>
+</body>
+</html>

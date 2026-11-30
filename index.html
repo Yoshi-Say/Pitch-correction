@@ -30,6 +30,8 @@ a.app:active{background:#252c34}
 <h2>歌</h2>
 <a class="app" href="pitch.html"><div class="ic" style="background:#16384a"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#4fc3f7" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></div>
   <div class="tx"><b>音程トレーナー</b><p>診断テスト、出だし・フレーズ練習、サイレン、音域チェック、録音の聞き返し</p><div class="st" id="s-pitch"></div></div><span class="chev">›</span></a>
+<a class="app" href="vguide.html"><div class="ic" style="background:#16384a"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#4fc3f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.6"/></svg></div>
+  <div class="tx"><b>練習ガイド（歌）</b><p>ウォームアップ・ステージ別・ミックス用メニューを、ドローンや音階のお手本つきで順番に進行（メニューは編集可）</p><div class="st" id="s-vguide"></div></div><span class="chev">›</span></a>
 
 <h2>耳</h2>
 <a class="app" href="ear.html"><div class="ic" style="background:#1e3a24"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#81c784" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
@@ -61,6 +63,7 @@ try{
   const e=get('earTrainer.v1').hist||[];if(e.length){const l=e[e.length-1],nm={iv:'音程当て',deg:'位置当て',mel:'メロディ',chord:'コード'};set('s-ear',`最終 ${d(l.date)}・${nm[l.mode]} Lv${l.lv+1}・${l.pct}%`)}
   const rc=get('recChecker.v1').hist||[];if(rc.length){const l=rc[rc.length-1];set('s-rec',`最終 ${d(l.date)}・♩=${l.bpm}・平均 ${l.mean>0?'+':''}${l.mean}ms・ばらつき ${l.sd}ms${l.mut!==null?`・消えた区間 ${l.mut>0?'+':''}${l.mut}ms`:''}`)}
   try{const gh=JSON.parse(localStorage.getItem('practiceGuide.hist'))||[];if(gh.length){const l=gh[gh.length-1];set('s-guide',`最終 ${d(l.date)}・ステージ${l.stage}${l.res.length?'・'+l.res.map(r=>r.chords.replace(/\s+/g,'-')+' '+r.val+'回').join(' / '):''}`)}}catch(e){}
+  try{const vh=JSON.parse(localStorage.getItem('voiceGuide.hist'))||[];if(vh.length){const l=vh[vh.length-1];set('s-vguide',`最終 ${d(l.date)}・${l.label}（${l.done}/${l.total}個）`)}}catch(e){}
   const dr=get('drumTrainer.v1').hist||[];if(dr.length){const l=dr[dr.length-1];set('s-drum',`最終 ${d(l.date)}・Lv${l.lv+1}・${l.score}点・ばらつき ${l.sd}ms`)}
 }catch(e){}
 </script>
